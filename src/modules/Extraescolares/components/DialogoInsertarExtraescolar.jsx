@@ -102,6 +102,7 @@ export function DialogoInsertarExtraescolar({
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
   const [tipo, setTipo] = useState("complementaria");
+  const [esProyecto, setEsProyecto] = useState(false);
   const [departamento, setDepartamento] = useState("");
   const [periodoInicio, setPeriodoInicio] = useState("");
   const [periodoFin, setPeriodoFin] = useState("");
@@ -137,6 +138,7 @@ export function DialogoInsertarExtraescolar({
       setDescripcion("");
       setProfesoresSeleccionados([]);
       setCursosSeleccionados([]);
+      setEsProyecto(false);
     }
   }, [open, fechaSeleccionada, periodos]);
 
@@ -150,6 +152,15 @@ export function DialogoInsertarExtraescolar({
   const handleToggleTodosCursos = (checked) => {
     if (checked) setCursosSeleccionados(cursos.map((c) => String(c.gid)));
     else setCursosSeleccionados([]);
+  };
+
+  // si se marca que es un proyecto, vaciamos departamentos.
+  const handleToggleProyecto = (checked) => {
+    const marcado = Boolean(checked);
+    setEsProyecto(marcado);
+    if (marcado) {
+      setDepartamento("");
+    }
   };
 
   const mutation = useMutation({
@@ -242,7 +253,8 @@ export function DialogoInsertarExtraescolar({
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       tipo,
-      gidnumber: departamento ? Number(departamento) : null,
+      es_proyecto: esProyecto,
+      gidnumber: !esProyecto && departamento ? Number(departamento) : null,
       fecha_inicio: fechaInicioStr,
       fecha_fin: fechaFinStr,
       idperiodo_inicio:
@@ -316,10 +328,47 @@ export function DialogoInsertarExtraescolar({
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="font-bold">Departamento Organizador</Label>
-                  <Select value={departamento} onValueChange={setDepartamento}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Seleccionar departamento..." />
+                  <div className="flex items-center justify-between gap-4">
+                    <Label className="font-bold">
+                      Departamento Organizador
+                    </Label>
+                    <label
+                      htmlFor="es-proyecto"
+                      className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border bg-slate-50/80 hover:bg-slate-100/80 transition-colors cursor-pointer select-none"
+                    >
+                      <Checkbox
+                        id="es-proyecto"
+                        checked={esProyecto}
+                        onCheckedChange={handleToggleProyecto}
+                      />
+                      <span className="text-xs font-semibold text-slate-700">
+                        <Label
+                          htmlFor="aus"
+                          className="text-[11px] font-bold cursor-pointer text-slate-800"
+                        >
+                          PROYECTO
+                        </Label>
+                        <Label className="text-[10px] text-muted-foreground leading-tight ml-1">
+                          (No requiere departamentos)
+                        </Label>
+                      </span>
+                    </label>
+                  </div>
+                  <Select
+                    value={departamento}
+                    onValueChange={setDepartamento}
+                    disabled={esProyecto}
+                  >
+                    <SelectTrigger
+                      className={esProyecto ? "opacity-60 bg-slate-50" : ""}
+                    >
+                      <SelectValue
+                        placeholder={
+                          esProyecto
+                            ? "No aplica al tratarse de un proyecto"
+                            : "Seleccionar departamento..."
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {departamentos.map((d) => (

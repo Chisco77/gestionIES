@@ -215,7 +215,8 @@ async function getExtraescolaresEnriquecidos(req, res) {
   e.fuera_del_centro,
   e.updated_at,
   e.genera_ausencias,
-  e.idestancia,  
+  e.idestancia,
+  e.es_proyecto,  
 
   p_ini.nombre AS periodo_inicio_nombre,
   p_fin.nombre AS periodo_fin_nombre,
@@ -508,6 +509,7 @@ async function insertExtraescolar(req, res) {
       data.fuera_del_centro === true || data.fuera_del_centro === "true";
     const finalEstancia = esFuera ? null : data.idestancia || null;
     const esMultidia = data.fecha_inicio !== data.fecha_fin;
+    const esProyecto = data.es_proyecto === true || data.es_proyecto === "true";
 
     await client.query("BEGIN");
 
@@ -558,16 +560,16 @@ async function insertExtraescolar(req, res) {
 
     const { rows } = await client.query(
       `INSERT INTO extraescolares (
-        uid, gidnumber, cursos_gids, tipo, titulo, descripcion,
-        fecha_inicio, fecha_fin, idperiodo_inicio, idperiodo_fin,
-        responsables_uids, ubicacion, coords, updated_by, genera_ausencias, 
-        idestancia, fuera_del_centro, id_reserva_estancia
-      )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, $18)
-      RETURNING *`,
+    uid, gidnumber, cursos_gids, tipo, titulo, descripcion,
+    fecha_inicio, fecha_fin, idperiodo_inicio, idperiodo_fin,
+    responsables_uids, ubicacion, coords, updated_by, genera_ausencias, 
+    idestancia, fuera_del_centro, id_reserva_estancia, es_proyecto
+  )
+  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+  RETURNING *`,
       [
         usuarioSesion.username,
-        data.gidnumber,
+        esProyecto ? null : data.gidnumber,
         data.cursos_gids,
         data.tipo,
         data.titulo,
@@ -584,6 +586,7 @@ async function insertExtraescolar(req, res) {
         finalEstancia,
         esFuera,
         idReserva,
+        esProyecto,
       ]
     );
 
@@ -737,6 +740,7 @@ async function updateExtraescolar(req, res) {
     const esFuera =
       data.fuera_del_centro === true || data.fuera_del_centro === "true";
     const finalEstancia = esFuera ? null : data.idestancia || null;
+    const esProyecto = data.es_proyecto === true || data.es_proyecto === "true";
 
     // LOG CRÍTICO: Comparación de fechas
 
@@ -799,14 +803,15 @@ async function updateExtraescolar(req, res) {
     // 3. Update de la actividad
     const { rows } = await client.query(
       `UPDATE extraescolares
-       SET gidnumber = $1, cursos_gids = $2, tipo = $3, titulo = $4,
-           descripcion = $5, fecha_inicio = $6, fecha_fin = $7,
-           idperiodo_inicio = $8, idperiodo_fin = $9, responsables_uids = $10,
-           ubicacion = $11, coords = $12, updated_by = $13, genera_ausencias = $14,
-           idestancia = $15, fuera_del_centro = $16, id_reserva_estancia = $17
-       WHERE id = $18 RETURNING *`,
+   SET gidnumber = $1, cursos_gids = $2, tipo = $3, titulo = $4,
+       descripcion = $5, fecha_inicio = $6, fecha_fin = $7,
+       idperiodo_inicio = $8, idperiodo_fin = $9, responsables_uids = $10,
+       ubicacion = $11, coords = $12, updated_by = $13, genera_ausencias = $14,
+       idestancia = $15, fuera_del_centro = $16, id_reserva_estancia = $17,
+       es_proyecto = $18
+   WHERE id = $19 RETURNING *`,
       [
-        data.gidnumber,
+        esProyecto ? null : data.gidnumber,
         data.cursos_gids,
         data.tipo,
         data.titulo,
@@ -823,6 +828,7 @@ async function updateExtraescolar(req, res) {
         finalEstancia,
         esFuera,
         idReserva,
+        esProyecto,
         id,
       ]
     );
@@ -881,7 +887,12 @@ function validarActividad(body) {
     errores.push("La descripción es demasiado corta (mínimo 15 caracteres)");
   }
 
-  if (typeof body.gidnumber !== "number" || body.gidnumber < 1) {
+  const esProyecto = body.es_proyecto === true || body.es_proyecto === "true";
+
+  if (
+    !esProyecto &&
+    (typeof body.gidnumber !== "number" || body.gidnumber < 1)
+  ) {
     errores.push("Departamento inválido");
   }
 
