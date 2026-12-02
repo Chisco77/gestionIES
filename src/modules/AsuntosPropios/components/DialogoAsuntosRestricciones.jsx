@@ -38,8 +38,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { useProfesoresActivos } from "@/hooks/useProfesoresActivos";
 
-
-
 import { DialogoEliminarRango } from "./DialogoEliminarRango";
 import { DialogoEliminarAutorizacion } from "./DialogoEliminarAutorizacion";
 import { SelectProfesoresSimple } from "@/modules/Utilidades/components/SelectProfesoresSimple";
@@ -53,12 +51,13 @@ export function DialogoAsuntosRestricciones({ open, onOpenChange }) {
 
   const [restricciones, setRestricciones] = useState({
     asuntosDisponibles: 0,
+    maxSolicitudesPorDia: 0,
     maxPorDia: 0,
     antelacionMinima: 0,
     antelacionMaxima: 0,
     maxConsecutivos: 0,
     ofuscar: false,
-    mostrarPeticionesDia: false, 
+    mostrarPeticionesDia: false,
   });
 
   const { data: profesores = [], isLoading, error } = useProfesoresActivos();
@@ -118,6 +117,7 @@ export function DialogoAsuntosRestricciones({ open, onOpenChange }) {
       const map = {
         dias: "asuntosDisponibles",
         concurrentes: "maxPorDia",
+        max_solicitudes_dia: "maxSolicitudesPorDia",
         antelacion_min: "antelacionMinima",
         antelacion_max: "antelacionMaxima",
         consecutivos: "maxConsecutivos",
@@ -341,11 +341,32 @@ export function DialogoAsuntosRestricciones({ open, onOpenChange }) {
                 </p>
               </div>
 
+              {/* Máximo solicitudes por día */}
+              <div className="flex flex-col space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="maxSolicitudesPorDia" className="text-sm font-semibold">
+                    Máximo de solicitudes por día
+                  </Label>
+                  <Input
+                    id="maxSolicitudesPorDia"
+                    type="number"
+                    value={restricciones.maxSolicitudesPorDia}
+                    onChange={(e) =>
+                      handleChange("maxSolicitudesPorDia", Number(e.target.value))
+                    }
+                    className="w-28 text-right"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Máximo de profesores que pueden solicitar un AP el mismo día
+                </p>
+              </div>
+
               {/* Máximo por día */}
               <div className="flex flex-col space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="maxPorDia" className="text-sm font-semibold">
-                    Máximo de peticiones por día
+                    Máximo de solicitudes ACEPTADAS por día
                   </Label>
                   <Input
                     id="maxPorDia"
@@ -358,14 +379,17 @@ export function DialogoAsuntosRestricciones({ open, onOpenChange }) {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Cupo máximo de ausencias simultáneas permitidas en el centro.
+                  Cupo máximo de APs que se conceden en un día.
                 </p>
               </div>
 
-              {/* Máximo por día */}
+              {/* Máximo días consecutivos */}
               <div className="flex flex-col space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="maxConsecutivos" className="text-sm font-semibold">
+                  <Label
+                    htmlFor="maxConsecutivos"
+                    className="text-sm font-semibold"
+                  >
                     Máximo de días consecutivos
                   </Label>
                   <Input
@@ -379,7 +403,8 @@ export function DialogoAsuntosRestricciones({ open, onOpenChange }) {
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Máximo de días consecutivos de asuntos propios que se pueden concatenar.
+                  Máximo de días consecutivos de asuntos propios que se pueden
+                  concatenar.
                 </p>
               </div>
 

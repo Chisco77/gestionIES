@@ -87,9 +87,9 @@ export function AsuntosPropiosIndex() {
   // ===================== Restricciones desde el hook =====================
   const { data: restricciones = [] } = useRestriccionesAsuntos();
 
-  // Obtener maxConcurrentes desde la fila "maximas_aceptadas"
-  const maxConcurrentes =
-    restricciones.find((r) => r.descripcion === "concurrentes")?.valor_num ?? 2; // valor por defecto: 2
+  // Obtener máximo de peticiones diarias de las restricciones
+  const maxPeticionesDia =
+    restricciones.find((r) => r.descripcion === "max_solicitudes_dia")?.valor_num ?? 2; // valor por defecto: 2
 
   // Obtener rangos bloqueados desde "rangos_bloqueados"
   let rangosBloqueados =
@@ -183,7 +183,7 @@ export function AsuntosPropiosIndex() {
 
     // Bloqueado si no tiene autorización y se supera concurrencia
     const bloqueado =
-      !tieneAutorizacion && (asuntosPorDia[dateKey] || 0) >= maxConcurrentes;
+      !tieneAutorizacion && (asuntosPorDia[dateKey] || 0) >= maxPeticionesDia;
 
     if (bloqueado) return;
 
@@ -218,7 +218,7 @@ export function AsuntosPropiosIndex() {
             asuntosPropiosUsuario={asuntosPropiosUsuario}
             autorizacionesUsuario={autorizacionesUsuario}
             rangosBloqueados={rangosBloqueados}
-            maxConcurrentes={maxConcurrentes}
+            maxPeticionesDia={maxPeticionesDia}
             onDiaClick={handleDiaClick}
             onMonthChange={({ newMonth, newYear }) => {
               setCurrentMonth(newMonth);

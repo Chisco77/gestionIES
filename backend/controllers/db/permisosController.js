@@ -316,6 +316,7 @@ async function insertAsuntoPropio(req, res) {
     // Restricciones obligatorias (excepto ofuscar)
     const requeridas = [
       "concurrentes",
+      "max_solicitudes_dia",
       "antelacion_min",
       "antelacion_max",
       "consecutivos",
@@ -335,6 +336,7 @@ async function insertAsuntoPropio(req, res) {
 
     // Extraemos valores con seguridad
     const concurrentes = restriccionesMap.concurrentes.valor_num;
+    const max_solicitudes_dia = restriccionesMap.max_solicitudes_dia.valor_num;
     const antelacion_min = restriccionesMap.antelacion_min.valor_num;
     const antelacion_max = restriccionesMap.antelacion_max.valor_num;
     const consecutivos = restriccionesMap.consecutivos.valor_num;
@@ -367,16 +369,6 @@ async function insertAsuntoPropio(req, res) {
     if (!maxDias || maxDias === 0) maxDias = dias;
 
     // Comprobar máximo de días del usuario. Solo cuento aquellos APs cuyo estado es aceptado (1)
-    /*const { rows: totalCurso } = await db.query(
-      `SELECT COUNT(*)::int AS total FROM permisos WHERE uid = $1 AND tipo = 13 AND estado = 1`,
-      [uid]
-    );
-    if (totalCurso[0].total >= maxDias)
-      return res.status(400).json({
-        ok: false,
-        error: `Ya has solicitado el máximo de ${maxDias} días de asuntos propios este curso.`,
-      });*/
-
     const { rows: totalCurso } = await db.query(
       `SELECT COUNT(*)::int AS total 
        FROM permisos 
@@ -386,6 +378,11 @@ async function insertAsuntoPropio(req, res) {
          AND fecha BETWEEN $2 AND $3`,
       [uid, inicioCurso, finCurso]
     );
+    if (totalCurso[0].total >= maxDias)
+      return res.status(400).json({
+        ok: false,
+        error: `Ya se te ha concedido el máximo de ${maxDias} días de asuntos propios este curso.`,
+      });
 
     // --- Si NO tiene autorización, aplicamos todas las restricciones normales ---
     if (!tieneAutorizacion) {
@@ -411,16 +408,17 @@ async function insertAsuntoPropio(req, res) {
           error: `No puedes solicitar el asunto propio con más de ${antelacion_max} días de antelación.`,
         });
 
-      // Concurrencia - Excluir del recuento los que han sido rechazados, que no ocupan slot
-      const { rows: concurrencia } = await db.query(
+      // Obtener numero de peticiones que hay ese dia - Excluir del recuento los que han sido rechazados, que no ocupan slot
+      const { rows: peticiones_dia } = await db.query(
         `SELECT COUNT(*)::int AS total FROM permisos WHERE fecha = $1 AND tipo = 13 and estado <> 2`,
         [fecha]
       );
-
-      if (concurrencia[0].total >= concurrentes)
+       
+      // CONTROL DE Máximo de PETICIONES de AP que se permiten en un día
+      if (peticiones_dia[0].total >= max_solicitudes_dia)
         return res.status(400).json({
           ok: false,
-          error: `Ya hay ${concurrentes} profesores con peticiones de asuntos propios ese día.`,
+          error: `Ya hay ${max_solicitudes_dia} profesores con peticiones de asuntos propios ese día.`,
         });
 
       // Consecutivos
@@ -705,28 +703,7 @@ async function updatePermiso(req, res) {
     res.status(500).json({ ok: false, error: "Error actualizando permiso" });
   }
 }
-/**
- * Eliminar un asunto propio
- */
-/*async function deletePermiso(req, res) {
-  const id = req.params.id;
-  try {
-    const { rowCount } = await db.query(`DELETE FROM permisos WHERE id = $1`, [
-      id,
-    ]);
-    if (!rowCount)
-      return res
-        .status(404)
-        .json({ ok: false, error: "Asunto propio no encontrado" });
 
-    res.json({ ok: true });
-  } catch (err) {
-    console.error("[deleteAsuntoPropio] Error:", err);
-    res
-      .status(500)
-      .json({ ok: false, error: "Error eliminando asunto propio" });
-  }
-}*/
 
 /**
  * ELIMINAR PERMISO / ASUNTO PROPIO
@@ -928,7 +905,7 @@ async function updateEstadoPermiso(req, res) {
         );
 
         // ==============================================================
-        // Contar asuntos propios YA CONCEDIDOS dentro de ese curso
+        // Contar asuntos propios YA CONCEDIDOS AL PROFESOR dentro de ese curso
         // ==============================================================
 
         const { rows: concedidos } = await client.query(
@@ -956,7 +933,7 @@ async function updateEstadoPermiso(req, res) {
           );
         }
         // ==============================================================
-        // 1B. VALIDACIÓN DE CUPOS DIARIOS CONCURRENTES ("concurrentes")
+        // 1B. VALIDACIÓN DE CUPOS DIARIOS - CONTROL DE MÁXIMO DE PETICIONES QUE SE PUEDEN ACEPTAR 
         // ==============================================================
         const restricciones = await getRestriccionesAsuntos();
         const concurrentesRestriccion = restricciones.find(
@@ -967,7 +944,7 @@ async function updateEstadoPermiso(req, res) {
 
         if (!maxConcurrentes || maxConcurrentes <= 0) {
           throw new Error(
-            "No está configurado el número máximo de asuntos propios concurrentes por día"
+            "No está configurado el número máximo de asuntos propios que se pueden aceptar por día"
           );
         }
 

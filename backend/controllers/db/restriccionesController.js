@@ -83,6 +83,7 @@ async function insertRestriccionesAsuntos(req, res) {
     antelacionMinima = 0,
     antelacionMaxima = 0,
     maxConsecutivos = 0,
+    maxSolicitudesPorDia = 0,
     ofuscar = false,
     mostrarPeticionesDia = false,
   } = req.body;
@@ -96,6 +97,14 @@ async function insertRestriccionesAsuntos(req, res) {
       descripcion: "dias",
       valor_num: asuntosDisponibles,
       valor_bool: false,
+    },
+    {
+      tipo,
+      restriccion: "asuntos",
+      descripcion: "max_solicitudes_dia",
+      valor_num: maxSolicitudesPorDia,
+      valor_bool: false,
+      rangos_bloqueados_json: null,
     },
     {
       tipo,
@@ -157,7 +166,7 @@ async function insertRestriccionesAsuntos(req, res) {
           [r.tipo, r.restriccion, r.descripcion, r.valor_num, r.valor_bool]
         )
       )
-    );
+    ); 
 
     const inserted = results.map((r) => r.rows[0]);
 
