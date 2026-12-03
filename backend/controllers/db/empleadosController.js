@@ -72,7 +72,7 @@ exports.insertEmpleado = async ({
     grupo,
     personal,
     baja,
-    acronimo_untis, 
+    acronimo_untis,
   ];
 
   try {
@@ -82,6 +82,24 @@ exports.insertEmpleado = async ({
     console.error("❌ Error insertando empleado:", err);
     throw err;
   }
+};
+
+// Para llamar desde el volcado de LDAP.
+exports.upsertEmpleadoLDAP = async ({ uid, dni, personal }) => {
+  const query = `
+    INSERT INTO empleados (
+      uid, tipo_usuario, dni, asuntos_propios, tipo_empleado,
+      jornada, email, telefono, cuerpo, grupo, personal, baja
+    )
+    VALUES ($1, 0, $2, 4, 'funcionario de carrera', 0, '', '', '', '', $3, false)
+    ON CONFLICT (uid) DO UPDATE SET
+      dni = COALESCE(NULLIF(EXCLUDED.dni, ''), empleados.dni),
+      personal = EXCLUDED.personal
+    RETURNING *;
+  `;
+
+  const result = await db.query(query, [uid, dni, personal]);
+  return result.rows[0];
 };
 
 // ----------------------------------------
