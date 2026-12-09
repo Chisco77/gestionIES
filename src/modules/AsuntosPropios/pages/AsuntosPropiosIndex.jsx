@@ -57,6 +57,7 @@ const formatDateKey = (date) => {
 
 export function AsuntosPropiosIndex() {
   const { user } = useAuth();
+  const esDirectiva = user?.perfil === "directiva";
   const uid = user?.username;
   const todayStr = formatDateKey(new Date());
 
@@ -89,7 +90,8 @@ export function AsuntosPropiosIndex() {
 
   // Obtener máximo de peticiones diarias de las restricciones
   const maxPeticionesDia =
-    restricciones.find((r) => r.descripcion === "max_solicitudes_dia")?.valor_num ?? 2; // valor por defecto: 2
+    restricciones.find((r) => r.descripcion === "max_solicitudes_dia")
+      ?.valor_num ?? 2; // valor por defecto: 2
 
   // Obtener rangos bloqueados desde "rangos_bloqueados"
   let rangosBloqueados =
@@ -107,8 +109,6 @@ export function AsuntosPropiosIndex() {
   }
 
   // === Hook para asuntos del mes ===
-  /*const { data: asuntosPropiosMes = [], refetch: refetchAsuntosMes } =
-    usePermisosMes(currentYear, currentMonth + 1);*/
 
   const { data: asuntosPropiosMes = [], refetch: refetchAsuntosMes } =
     usePermisosMes({
@@ -135,10 +135,11 @@ export function AsuntosPropiosIndex() {
     weeks.push(week);
   }
 
-  // --- Derivados (solo asuntos propios: tipo 13) ---
-  const asuntosPorDia = {};
+  // cambio 9 diciembre --- Derivados (solo asuntos propios: tipo 13) ---
+  /*const asuntosPorDia = {};
 
   const asuntosPropiosUsuario = {};
+  console.log("AsuntosPropiosMes-AsuntosPropiosIndex: ", asuntosPropiosMes);
 
   (asuntosPropiosMes || [])
     .filter(
@@ -149,7 +150,7 @@ export function AsuntosPropiosIndex() {
       asuntosPorDia[fecha] = (asuntosPorDia[fecha] || 0) + 1;
       if (a.uid === uid) asuntosPropiosUsuario[fecha] = a;
     });
-
+*/
   // Permisos especiales (autorizaciones)
   const autorizacionesUsuario = {};
   permisosEspeciales.forEach((p) => {
@@ -164,6 +165,33 @@ export function AsuntosPropiosIndex() {
     autorizacionesUsuario[fecha] = p;
   });
 
+  const asuntosPorDia = {};
+  const detalleAsuntosPorDia = {};
+  const asuntosPropiosUsuario = {};
+
+  (asuntosPropiosMes || [])
+    .filter((a) => Number(a.tipo) === 13 && Number(a.estado) !== 2)
+    .forEach((a) => {
+      const fecha =
+        typeof a.fecha === "string"
+          ? a.fecha.slice(0, 10)
+          : formatDateKey(new Date(a.fecha));
+
+      if (!detalleAsuntosPorDia[fecha]) {
+        detalleAsuntosPorDia[fecha] = [];
+      }
+
+      detalleAsuntosPorDia[fecha].push({
+        id: a.id,
+        uid: a.uid,
+        nombreProfesor: a.nombreProfesor || a.uid,
+        estado: Number(a.estado),
+      });
+
+      asuntosPorDia[fecha] = (asuntosPorDia[fecha] || 0) + 1;
+      if (a.uid === uid) asuntosPropiosUsuario[fecha] = a;
+    });
+
   // --- Handlers calendario ---
   const handlePrevMonth = () => {
     if (currentMonth === 0) {
@@ -177,6 +205,7 @@ export function AsuntosPropiosIndex() {
       setCurrentYear((y) => y + 1);
     } else setCurrentMonth((m) => m + 1);
   };
+
   const handleDiaClick = (dateKey) => {
     const tieneAutorizacion = !!autorizacionesUsuario[dateKey]; // true si el usuario está autorizado
     const asuntoExistente = asuntosPropiosUsuario[dateKey]; // ya hay un asunto propio ese día
@@ -215,6 +244,8 @@ export function AsuntosPropiosIndex() {
             todayStr={todayStr}
             selectedDate={selectedDate}
             asuntosPorDia={asuntosPorDia}
+            detalleAsuntosPorDia={detalleAsuntosPorDia}
+            mostrarDetalleAsuntos={esDirectiva}
             asuntosPropiosUsuario={asuntosPropiosUsuario}
             autorizacionesUsuario={autorizacionesUsuario}
             rangosBloqueados={rangosBloqueados}

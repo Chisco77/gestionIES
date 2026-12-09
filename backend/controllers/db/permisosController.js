@@ -91,19 +91,6 @@ async function getPermisos(req, res) {
 
     const where = filtros.length > 0 ? "WHERE " + filtros.join(" AND ") : "";
 
-    /*const { rows } = await db.query(
-      `SELECT 
-         id, uid,
-         TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha,
-         TO_CHAR(fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
-         descripcion, estado, tipo,
-         idperiodo_inicio, idperiodo_fin, dia_completo
-       FROM permisos
-       ${where}
-       ORDER BY fecha ASC`,
-      vals
-    );*/
-
     const { rows } = await db.query(
       `SELECT 
          id, uid,
@@ -125,7 +112,7 @@ async function getPermisos(req, res) {
   }
 }
 
-async function getPermisosEnriquecidos(req, res) {
+/* async function getPermisosEnriquecidos(req, res) {
   try {
     const ldapSession = req.session?.ldap;
     if (!ldapSession)
@@ -241,6 +228,175 @@ async function getPermisosEnriquecidos(req, res) {
     let asuntosEnriquecidos = permisos.map((permiso) => {
       const empleado = empleadosMap[permiso.uid]; // <-- CORRECTO
 
+      const periodo_inicio = permiso.idperiodo_inicio
+        ? periodosMap[permiso.idperiodo_inicio]
+        : null;
+      const periodo_fin = permiso.idperiodo_fin
+        ? periodosMap[permiso.idperiodo_fin]
+        : null;
+
+      return {
+        ...permiso,
+        nombreProfesor: nombreMap[permiso.uid],
+        dias_disfrutados: diasMap[permiso.uid] ?? 0,
+        ap_total: empleado?.asuntos_propios ?? 0,
+        periodo_inicio,
+        periodo_fin,
+      };
+    });
+
+    // Ordenar: primero por dias_disfrutados, luego por created_at
+    asuntosEnriquecidos.sort((a, b) => {
+      if ((a.dias_disfrutados ?? 0) !== (b.dias_disfrutados ?? 0)) {
+        return (a.dias_disfrutados ?? 0) - (b.dias_disfrutados ?? 0);
+      }
+      return new Date(a.created_at) - new Date(b.created_at);
+    });
+
+    res.json({ ok: true, asuntos: asuntosEnriquecidos });
+  } catch (err) {
+    console.error("[getPermisosEnriquecidos] Error:", err);
+    res
+      .status(500)
+      .json({ ok: false, error: "Error obteniendo permisos enriquecidos" });
+  }
+}*/
+
+/* NUEVA VERSIÓN DE PERMISOS ENRIQUECIDOS PARA PERMITIR RANGO DE FECHAS. CAMBIO CRÍTICO EL 9 DIC 2026
+
+
+
+*/
+
+async function getPermisosEnriquecidos(req, res) {
+  try {
+    const ldapSession = req.session?.ldap;
+    if (!ldapSession)
+      return res
+        .status(401)
+        .json({ ok: false, error: "No autenticado en LDAP" });
+
+    // Extraemos el curso del middleware
+    const { inicioCurso, finCurso } = req.curso;
+
+    const { uid, fecha, fecha_inicio, fecha_fin, descripcion, estado, tipo } =
+      req.query;
+    const filtros = [];
+    const vals = [];
+    let i = 0;
+
+    // Prioridad de fechas: rango explícito -> día concreto -> curso actual
+    if (fecha_inicio && fecha_fin) {
+      filtros.push(`ap.fecha >= $${++i} AND ap.fecha <= $${++i}`);
+      vals.push(fecha_inicio, fecha_fin);
+    } else if (fecha) {
+      filtros.push(`ap.fecha = $${++i}`);
+      vals.push(fecha);
+    } else {
+      filtros.push(`ap.fecha BETWEEN $${++i} AND $${++i}`);
+      vals.push(inicioCurso, finCurso);
+    }
+
+    if (uid) filtros.push(`ap.uid = $${++i}`) && vals.push(uid);
+    if (descripcion)
+      filtros.push(`ap.descripcion ILIKE $${++i}`) &&
+        vals.push(`%${descripcion}%`);
+    if (typeof estado !== "undefined")
+      filtros.push(`ap.estado = $${++i}`) && vals.push(Number(estado));
+    if (typeof tipo !== "undefined")
+      filtros.push(`ap.tipo = $${++i}`) && vals.push(Number(tipo));
+
+    const where = filtros.length > 0 ? "WHERE " + filtros.join(" AND ") : "";
+
+    // Obtener permisos filtrados con created_at
+    const { rows: permisos } = await db.query(
+      `SELECT ap.*,
+              TO_CHAR(ap.fecha, 'YYYY-MM-DD') AS fecha,
+              TO_CHAR(ap.fecha_fin, 'YYYY-MM-DD') AS fecha_fin
+       FROM permisos ap ${where}`,
+      vals
+    );
+
+    const uids = [...new Set(permisos.map((p) => p.uid))];
+
+    // Obtener asuntos_propios de empleados
+    let empleadosMap = {};
+    if (uids.length > 0) {
+      const { rows: empleados } = await db.query(
+        `SELECT uid, asuntos_propios FROM empleados WHERE uid = ANY($1)`,
+        [uids]
+      );
+      empleadosMap = empleados.reduce((acc, emp) => {
+        acc[emp.uid] = emp;
+        return acc;
+      }, {});
+    }
+
+    // Obtener nombres de profesores del LDAP en paralelo por uid único
+    const nombreMap = {};
+    if (uids.length > 0) {
+      await Promise.all(
+        uids.map(
+          (u) =>
+            new Promise((resolve) => {
+              buscarPorUid(ldapSession, u, (err, datos) => {
+                if (!err && datos) {
+                  nombreMap[u] =
+                    `${datos.sn || ""}, ${datos.givenName || ""}`.trim();
+                } else {
+                  nombreMap[u] = "Profesor desconocido";
+                }
+                resolve();
+              });
+            })
+        )
+      );
+    }
+
+    // Contar días disfrutados por uid
+    let diasMap = {};
+    if (uids.length > 0) {
+      const { rows: diasDisfrutados } = await db.query(
+        `SELECT uid, COUNT(*) AS dias_disfrutados
+         FROM permisos
+         WHERE uid = ANY($1)
+           AND tipo = 13 -- Asuntos propios
+           AND estado = 1 -- Aceptados
+           AND fecha >= $2
+           AND fecha <= $3
+         GROUP BY uid`,
+        [uids, inicioCurso, finCurso]
+      );
+      diasMap = diasDisfrutados.reduce((acc, row) => {
+        acc[row.uid] = Number(row.dias_disfrutados);
+        return acc;
+      }, {});
+    }
+
+    // Obtener todos los periodos de inicio y fin necesarios
+    const periodosIds = [
+      ...new Set(
+        permisos.flatMap((p) =>
+          [p.idperiodo_inicio, p.idperiodo_fin].filter(Boolean)
+        )
+      ),
+    ];
+
+    let periodosMap = {};
+    if (periodosIds.length > 0) {
+      const { rows: periodos } = await db.query(
+        `SELECT id, nombre, inicio, fin FROM periodos_horarios WHERE id = ANY($1)`,
+        [periodosIds]
+      );
+      periodosMap = periodos.reduce((acc, p) => {
+        acc[p.id] = p;
+        return acc;
+      }, {});
+    }
+
+    // Enriquecer permisos
+    const asuntosEnriquecidos = permisos.map((permiso) => {
+      const empleado = empleadosMap[permiso.uid];
       const periodo_inicio = permiso.idperiodo_inicio
         ? periodosMap[permiso.idperiodo_inicio]
         : null;
@@ -413,7 +569,7 @@ async function insertAsuntoPropio(req, res) {
         `SELECT COUNT(*)::int AS total FROM permisos WHERE fecha = $1 AND tipo = 13 and estado <> 2`,
         [fecha]
       );
-       
+
       // CONTROL DE Máximo de PETICIONES de AP que se permiten en un día
       if (peticiones_dia[0].total >= max_solicitudes_dia)
         return res.status(400).json({
@@ -704,7 +860,6 @@ async function updatePermiso(req, res) {
   }
 }
 
-
 /**
  * ELIMINAR PERMISO / ASUNTO PROPIO
  * - Impide borrar permisos aceptados que ya han pasado (histórico de guardias).
@@ -933,7 +1088,7 @@ async function updateEstadoPermiso(req, res) {
           );
         }
         // ==============================================================
-        // 1B. VALIDACIÓN DE CUPOS DIARIOS - CONTROL DE MÁXIMO DE PETICIONES QUE SE PUEDEN ACEPTAR 
+        // 1B. VALIDACIÓN DE CUPOS DIARIOS - CONTROL DE MÁXIMO DE PETICIONES QUE SE PUEDEN ACEPTAR
         // ==============================================================
         const restricciones = await getRestriccionesAsuntos();
         const concurrentesRestriccion = restricciones.find(
