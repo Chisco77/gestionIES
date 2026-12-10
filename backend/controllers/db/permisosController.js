@@ -577,10 +577,10 @@ async function insertAsuntoPropio(req, res) {
           error: `Ya hay ${max_solicitudes_dia} profesores con peticiones de asuntos propios ese día.`,
         });
 
-      // Consecutivos
+      // Consecutivos - No contamos los rechazados
       const { rows: diasCercanos } = await db.query(
         `SELECT fecha FROM permisos
-         WHERE uid = $1
+         WHERE uid = $1 AND estado <> 2 AND tipo = 13
          AND fecha BETWEEN ($2::date - INTERVAL '10 days')
                        AND ($2::date + INTERVAL '10 days')
          ORDER BY fecha`,

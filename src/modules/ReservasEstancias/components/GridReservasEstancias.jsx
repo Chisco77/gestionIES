@@ -21,7 +21,7 @@ import { MapPin, Repeat2 } from "lucide-react";
 import { usePeriodosHorarios } from "@/hooks/usePeriodosHorarios";
 import { useEstancias } from "@/hooks/Estancias/useEstancias";
 import { useReservasDelDia } from "@/hooks/Reservas/useReservasDelDia";
-import { useReservasPeriodicasTodas } from "@/hooks/Reservas/userReservasPeriodicasTodas";
+//import { useReservasPeriodicasTodas } from "@/hooks/Reservas/userReservasPeriodicasTodas";
 
 import { DialogoInsertarReserva } from "../components/DialogoInsertarReserva";
 import { DialogoEditarReserva } from "../components/DialogoEditarReserva";
@@ -37,7 +37,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 
-import { Printer, FileText, Grid } from "lucide-react";
+import { Printer, FileText, Grid, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import { useAuth } from "@/context/AuthContext";
@@ -54,6 +54,13 @@ import { generateCalendarioOcupacionPorEstancia } from "@/Informes/reservas";
 import { useConfiguracionCentro } from "@/hooks/useConfiguracionCentro";
 import { resolverRutaLogo } from "@/Informes/utils";
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
 export function GridReservasEstancias({
   uid,
   esReservaFutura,
@@ -63,7 +70,7 @@ export function GridReservasEstancias({
   const esDirectiva = user?.perfil === "directiva";
   const { data: periodosDB = [] } = usePeriodosHorarios();
   const { data: estancias = [] } = useEstancias();
-  const { data: reservasPeriodicas = [] } = useReservasPeriodicasTodas();
+  //const { data: reservasPeriodicas = [] } = useReservasPeriodicasTodas();
 
   const [tipoEstancia, setTipoEstancia] = useState("");
   const [gridData, setGridData] = useState([]);
@@ -122,6 +129,8 @@ export function GridReservasEstancias({
     selectedDate,
     tipoEstancia
   );
+
+  console.log("Reservas del Día: ", reservasDelDia);
 
   // Filtrar estancias según tipo seleccionado
   useEffect(() => {
@@ -333,106 +342,156 @@ export function GridReservasEstancias({
             No hay estancias reservables disponibles para el tipo seleccionado.
           </div>
         ) : (
-          <div className="overflow-x-auto w-full rounded-lg border border-slate-200">
-            <table className="w-full border-collapse text-center text-xs table-fixed">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="p-2 font-bold text-slate-500 border-b w-24">
-                    Periodo
-                  </th>
-                  {estanciasDelGrid.map((e) => (
-                    <th
-                      key={e.id}
-                      className="p-2 font-bold text-slate-600 border-b border-l cursor-pointer hover:bg-slate-100 transition"
-                      onClick={() => {
-                        setEstanciaSeleccionadaPlano(e);
-                        setAbrirPlano(true);
-                      }}
-                    >
-                      <div className="relative flex items-center justify-center gap-1.5 px-6 truncate">
-                        <MapPin size={14} className="shrink-0" />
-                        {e.descripcion} ({e.numero_ordenadores})
-                        {esDirectiva && (
-                          <button
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              setEstanciaParaProgramar(e);
-                              setAbrirDialogoPeriodico(true);
-                            }}
-                            className="absolute right-0 p-1 rounded-md text-slate-400 hover:text-blue-600"
-                          >
-                            <Repeat2 size={14} />
-                          </button>
-                        )}
-                      </div>
+          <TooltipProvider delayDuration={150}>
+            <div className="overflow-x-auto w-full rounded-lg border border-slate-200">
+              <table className="w-full border-collapse text-center text-xs table-fixed">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="p-2 font-bold text-slate-500 border-b w-24">
+                      Periodo
                     </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {gridData.map((rowData) => (
-                  <tr key={rowData.periodoId}>
-                    <td className="p-2 border-b font-medium text-slate-600 bg-slate-50/50">
-                      {
-                        periodosDB.find((p) => p.id === rowData.periodoId)
-                          ?.nombre
-                      }
-                    </td>
-                    {estanciasDelGrid.map((e) => {
-                      const reserva = rowData.row[e.id];
-                      const esFutura = esReservaFutura(
-                        selectedDate,
-                        periodosDB.find((p) => p.id === rowData.periodoId)?.fin
-                      );
-                      if (
-                        reserva &&
-                        parseInt(reserva.idperiodo_inicio) === rowData.periodoId
-                      ) {
+                    {estanciasDelGrid.map((e) => (
+                      <th
+                        key={e.id}
+                        className="p-2 font-bold text-slate-600 border-b border-l cursor-pointer hover:bg-slate-100 transition"
+                        onClick={() => {
+                          setEstanciaSeleccionadaPlano(e);
+                          setAbrirPlano(true);
+                        }}
+                      >
+                        <div className="relative flex items-center justify-center gap-1.5 px-6 truncate">
+                          <MapPin size={14} className="shrink-0" />
+                          {e.descripcion} ({e.numero_ordenadores})
+                          {esDirectiva && (
+                            <button
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                setEstanciaParaProgramar(e);
+                                setAbrirDialogoPeriodico(true);
+                              }}
+                              className="absolute right-0 p-1 rounded-md text-slate-400 hover:text-blue-600"
+                            >
+                              <Repeat2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {gridData.map((rowData) => (
+                    <tr key={rowData.periodoId}>
+                      <td className="p-2 border-b font-medium text-slate-600 bg-slate-50/50">
+                        {
+                          periodosDB.find((p) => p.id === rowData.periodoId)
+                            ?.nombre
+                        }
+                      </td>
+                      {estanciasDelGrid.map((e) => {
+                        const reserva = rowData.row[e.id];
+                        const esFutura = esReservaFutura(
+                          selectedDate,
+                          periodosDB.find((p) => p.id === rowData.periodoId)
+                            ?.fin
+                        );
+
+                        if (
+                          reserva &&
+                          parseInt(reserva.idperiodo_inicio) ===
+                            rowData.periodoId
+                        ) {
+                          const rowSpan =
+                            parseInt(reserva.idperiodo_fin) -
+                            parseInt(reserva.idperiodo_inicio) +
+                            1;
+
+                          return (
+                            <td
+                              key={e.id}
+                              rowSpan={rowSpan}
+                              className={`p-2 border-b border-l cursor-pointer transition ${
+                                reserva.uid === uid
+                                  ? "bg-green-100 hover:bg-green-200"
+                                  : "bg-yellow-100 hover:bg-yellow-200"
+                              }`}
+                              onClick={() => handleEditarReserva(reserva)}
+                            >
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="flex items-center justify-center w-full h-full min-h-[24px]">
+                                    <span className="truncate">
+                                      {reserva.descripcion || "Reserva"}
+                                    </span>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                  side="top"
+                                  sideOffset={6}
+                                  className="z-50 w-64 max-w-xs rounded-xl bg-white text-slate-700 border border-slate-200 shadow-lg p-0 overflow-hidden"
+                                >
+                                  <div className="flex items-center justify-between px-3 py-1.5 bg-slate-50 border-b border-slate-200/80 text-[10px]">
+                                    <span className="font-semibold uppercase tracking-wide text-slate-500">
+                                      Reserva de estancia
+                                    </span>
+                                    {reserva.nombre_estancia && (
+                                      <span className="font-medium text-slate-500 truncate max-w-[120px]">
+                                        {reserva.nombre_estancia}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="p-2.5 text-left space-y-1">
+                                    <div className="flex items-center gap-2">
+                                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                      <span className="text-xs font-semibold text-slate-800 truncate">
+                                        {reserva.nombre ||
+                                          reserva.uid ||
+                                          "Profesor no especificado"}
+                                      </span>
+                                    </div>
+                                    {reserva.descripcion && (
+                                      <p className="text-[11px] text-slate-500 pl-5 truncate">
+                                        {reserva.descripcion}
+                                      </p>
+                                    )}
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
+                            </td>
+                          );
+                        }
+                        if (
+                          reserva &&
+                          parseInt(reserva.idperiodo_inicio) < rowData.periodoId
+                        )
+                          return null;
+
                         return (
                           <td
                             key={e.id}
-                            rowSpan={
-                              parseInt(reserva.idperiodo_fin) -
-                              parseInt(reserva.idperiodo_inicio) +
-                              1
+                            className={`p-2 border-b border-l transition ${
+                              esFutura
+                                ? "bg-white hover:bg-slate-50 cursor-pointer"
+                                : "bg-slate-50 text-slate-300"
+                            }`}
+                            onClick={() =>
+                              esFutura
+                                ? handleDiaClick(e.id, rowData.periodoId)
+                                : toast.error(
+                                    "No puedes crear reservas en periodos pasados."
+                                  )
                             }
-                            className={`p-2 border-b border-l cursor-pointer transition ${reserva.uid === uid ? "bg-green-100 hover:bg-green-200" : "bg-yellow-100 hover:bg-yellow-200"}`}
-                            onClick={() => handleEditarReserva(reserva)}
                           >
-                            <div className="flex items-center justify-center w-full">
-                              <span className="truncate">
-                                {reserva.descripcion || "Reserva"}
-                              </span>
-                            </div>
+                            {esFutura ? "Libre" : ""}
                           </td>
                         );
-                      }
-                      if (
-                        reserva &&
-                        parseInt(reserva.idperiodo_inicio) < rowData.periodoId
-                      )
-                        return null;
-                      return (
-                        <td
-                          key={e.id}
-                          className={`p-2 border-b border-l transition ${esFutura ? "bg-white hover:bg-slate-50 cursor-pointer" : "bg-slate-50 text-slate-300"}`}
-                          onClick={() =>
-                            esFutura
-                              ? handleDiaClick(e.id, rowData.periodoId)
-                              : toast.error(
-                                  "No puedes crear reservas en periodos pasados."
-                                )
-                          }
-                        >
-                          {esFutura ? "Libre" : ""}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </TooltipProvider>
         )}
       </CardContent>
 
