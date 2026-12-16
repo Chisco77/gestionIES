@@ -10,6 +10,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { useConfiguracionCentro } from "@/hooks/useConfiguracionCentro";
+import { resolverRutaLogo } from "@/Informes/utils";
 import { generarPdfAcumuladoImpresionesDocentes } from "@/Informes/impresiones";
 
 const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -50,6 +52,9 @@ export function RegistroImpresionesIndex() {
   const [rangoFechas, setRangoFechas] = useState(rangoInicial);
   const [impresionesFiltradas, setImpresionesFiltradas] = useState([]);
   const [generandoInforme, setGenerandoInforme] = useState(false);
+
+  const { data: centro } = useConfiguracionCentro();
+  const urlLogoParaInformes = resolverRutaLogo(centro?.logoCentroUrl);
 
   const {
     data: impresiones = [],
@@ -93,7 +98,7 @@ export function RegistroImpresionesIndex() {
       generarPdfAcumuladoImpresionesDocentes(
         docentes,
         nombreArchivo,
-        undefined,
+        urlLogoParaInformes,
         etiquetaCurso
       );
     } catch (err) {
