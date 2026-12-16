@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { columnsImpresiones } from "../components/columnsImpresiones";
 import { TablaImpresiones } from "../components/TablaImpresiones";
@@ -22,6 +22,11 @@ export function RegistroImpresionesIndex() {
     queryFn: fetchRegistroImpresiones,
   });
 
+  // Mantiene la misma referencia de función entre renders
+  const handleFilteredChange = useCallback((rows) => {
+    setImpresionesFiltradas(rows);
+  }, []);
+
   return (
     <div className="container mx-auto py-10 p-12 space-y-6">
       <div className="flex items-center gap-3">
@@ -43,7 +48,7 @@ export function RegistroImpresionesIndex() {
         <TablaImpresiones
           columns={columnsImpresiones}
           data={impresiones}
-          onFilteredChange={(rows) => setImpresionesFiltradas(rows)}
+          onFilteredChange={handleFilteredChange}
         />
       )}
     </div>

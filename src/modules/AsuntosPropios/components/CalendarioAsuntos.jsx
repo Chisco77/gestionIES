@@ -292,7 +292,6 @@ export function CalendarioAsuntos({
   currentMonth,
   currentYear,
   todayStr,
-  selectedDate,
   asuntosPorDia,
   detalleAsuntosPorDia = {},
   mostrarDetalleAsuntos = false,

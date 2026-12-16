@@ -22,22 +22,44 @@ import {
   ChevronRight,
   ChevronsRight,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Eraser } from "lucide-react";
 
+const toDateInputString = (rawFecha) => {
+  if (!rawFecha) return "";
+  if (typeof rawFecha === "string") {
+    // Si viene como "YYYY-MM-DD..." tomamos la parte de fecha directa
+    const match = rawFecha.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+  const d = new Date(rawFecha);
+  if (Number.isNaN(d.getTime())) return "";
+  // Fecha local YYYY-MM-DD para coincidir con <input type="date" />
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 // Lógica de filtrado por rango de fechas (basado en la columna 'fecha')
 const dateRangeFilter = (row, columnId, value) => {
+  if (!Array.isArray(value)) return true;
   const [start, end] = value;
   if (!start && !end) return true;
 
-  const fechaFila = row.original.fecha ? row.original.fecha.split("T")[0] : "";
-  if (!fechaFila) return false;
+  const rawFecha = row.original?.fecha ?? row.getValue(columnId);
+  if (!rawFecha) return false;
 
-  if (start && !end) return fechaFila >= start;
-  if (!start && end) return fechaFila <= end;
-  return fechaFila >= start && fechaFila <= end;
+  const strFecha = String(rawFecha).trim();
+  const match = strFecha.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!match) return false;
+
+  const fechaFila = match[1];
+  if (start && !end) pasa = fechaFila >= start;
+  else if (!start && end) pasa = fechaFila <= end;
+  else pasa = fechaFila >= start && fechaFila <= end;
 };
 
 export function TablaImpresiones({
@@ -72,10 +94,12 @@ export function TablaImpresiones({
 
   // Sincronizar los inputs de fecha con el filtro de la tabla en la columna 'fecha'
   useEffect(() => {
+    const colFecha = table.getColumn("fecha");
+
     if (fechaInicio || fechaFin) {
-      table.getColumn("fecha")?.setFilterValue([fechaInicio, fechaFin]);
+      colFecha?.setFilterValue([fechaInicio, fechaFin]);
     } else {
-      table.getColumn("fecha")?.setFilterValue(undefined);
+      colFecha?.setFilterValue(undefined);
     }
   }, [fechaInicio, fechaFin, table]);
 
@@ -91,6 +115,15 @@ export function TablaImpresiones({
 
   const currentPage = table.getState().pagination.pageIndex + 1;
   const totalPages = table.getPageCount();
+
+  const filteredRows = table.getFilteredRowModel().rows;
+
+  const totalPaginasImpresas = useMemo(() => {
+    return filteredRows.reduce(
+      (acc, row) => acc + (Number(row.original?.total_paginas) || 0),
+      0
+    );
+  }, [filteredRows]);
 
   const limpiarTodosLosFiltros = () => {
     setFechaInicio("");
@@ -280,8 +313,15 @@ export function TablaImpresiones({
           </Button>
         </div>
 
-        <div className="flex-1 text-right text-xs text-muted-foreground">
-          Total de registros: {table.getFilteredRowModel().rows.length}
+        <div className="flex-1 text-right text-xs text-muted-foreground space-x-3">
+          <span>
+            Total de páginas impresas:{" "}
+            <strong className="text-foreground">
+              {totalPaginasImpresas.toLocaleString("es-ES")}
+            </strong>
+          </span>
+          <span>•</span>
+          <span>Total de registros: {filteredRows.length}</span>
         </div>
       </div>
     </div>

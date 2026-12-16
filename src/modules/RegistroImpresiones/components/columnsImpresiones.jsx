@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 export const columnsImpresiones = [
   {
     accessorKey: "fecha",
+    filterFn: "dateRange",
     header: ({ column }) => (
       <Button
         variant="ghost"
