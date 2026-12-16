@@ -57,9 +57,12 @@ const dateRangeFilter = (row, columnId, value) => {
   if (!match) return false;
 
   const fechaFila = match[1];
+  let pasa = true;
   if (start && !end) pasa = fechaFila >= start;
   else if (!start && end) pasa = fechaFila <= end;
   else pasa = fechaFila >= start && fechaFila <= end;
+
+  return pasa;
 };
 
 export function TablaImpresiones({
@@ -68,9 +71,12 @@ export function TablaImpresiones({
   onFilteredChange,
   informes,
   acciones,
+  initialFechaInicio,
+  initialFechaFin,
+  onDateRangeChange,
 }) {
-  const [fechaInicio, setFechaInicio] = useState("");
-  const [fechaFin, setFechaFin] = useState("");
+  const [fechaInicio, setFechaInicio] = useState(initialFechaInicio ?? "");
+  const [fechaFin, setFechaFin] = useState(initialFechaFin ?? "");
 
   const [sorting, setSorting] = useState([{ id: "fecha", desc: true }]);
   const [columnFilters, setColumnFilters] = useState([]);
@@ -95,13 +101,14 @@ export function TablaImpresiones({
   // Sincronizar los inputs de fecha con el filtro de la tabla en la columna 'fecha'
   useEffect(() => {
     const colFecha = table.getColumn("fecha");
+    onDateRangeChange?.({ desde: fechaInicio, hasta: fechaFin });
 
     if (fechaInicio || fechaFin) {
       colFecha?.setFilterValue([fechaInicio, fechaFin]);
     } else {
       colFecha?.setFilterValue(undefined);
     }
-  }, [fechaInicio, fechaFin, table]);
+  }, [fechaInicio, fechaFin, table, onDateRangeChange]);
 
   useEffect(() => {
     const filtered = table

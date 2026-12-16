@@ -303,6 +303,7 @@ const {
 const {
   insertRegistroImpresion,
   getRegistrosImpresiones,
+  getInformeImpresionesDocentes,
 } = require("../controllers/db/impresionesController");
 
 const {
@@ -524,6 +525,7 @@ router.delete("/access-tokens/:id", deleteToken);
 // --- Rutas de Registro de Impresiones ---
 router.get("/impresiones", getRegistrosImpresiones);
 router.post("/impresiones/registro", insertRegistroImpresion);
+router.get("/impresiones/informe-docentes", getInformeImpresionesDocentes);
 
 // --- Automatización / Cron Asuntos Propios ---
 router.post("/cron/evaluar-asuntos", simularYEnviarAsuntosPropios);
